@@ -105,19 +105,8 @@ export type CreateCategoryParams = {
 
 // ====== ORDER PARAMS
 export type CheckoutOrderParams = {
-  eventTitle: string
   eventId: string
-  price: string
-  isFree: boolean
-  buyerId: string
-}
-
-export type CreateOrderParams = {
-  stripeId: string
-  eventId: string
-  buyerId: string
-  totalAmount: string
-  createdAt: Date
+  transactionNumber?: string
 }
 
 export type GetOrdersByEventParams = {
@@ -126,7 +115,6 @@ export type GetOrdersByEventParams = {
 }
 
 export type GetOrdersByUserParams = {
-  userId: string | null
   limit?: number
   page: string | number | null
 }

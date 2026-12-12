@@ -3,6 +3,7 @@ import { getOrdersByEvent } from '@/lib/actions/order.actions'
 import { formatDateTime, formatPrice } from '@/lib/utils'
 import { SearchParamProps } from '@/types'
 import { IOrderItem } from '@/lib/database/models/order.model'
+import VerifyTelebirrButton from '@/components/shared/VerifyTelebirrButton'
 
 const Orders = async ({ searchParams }: SearchParamProps) => {
   const eventId = (searchParams?.eventId as string) || ''
@@ -27,14 +28,17 @@ const Orders = async ({ searchParams }: SearchParamProps) => {
               <th className="min-w-[250px] py-3 text-left">Order ID</th>
               <th className="min-w-[200px] flex-1 py-3 pr-4 text-left">Event Title</th>
               <th className="min-w-[150px] py-3 text-left">Buyer</th>
+              <th className="min-w-[190px] py-3 text-left">Telebirr Transaction</th>
               <th className="min-w-[100px] py-3 text-left">Created</th>
               <th className="min-w-[100px] py-3 text-right">Amount</th>
+              <th className="min-w-[120px] py-3 text-left">Status</th>
+              <th className="min-w-[190px] py-3 text-right">Review</th>
             </tr>
           </thead>
           <tbody>
             {orders && orders.length === 0 ? (
               <tr className="border-b">
-                <td colSpan={5} className="py-4 text-center text-gray-500">
+                <td colSpan={8} className="py-4 text-center text-gray-500">
                   No orders found.
                 </td>
               </tr>
@@ -49,11 +53,18 @@ const Orders = async ({ searchParams }: SearchParamProps) => {
                       <td className="min-w-[250px] py-4 text-primary-500">{row._id}</td>
                       <td className="min-w-[200px] flex-1 py-4 pr-4">{row.eventTitle}</td>
                       <td className="min-w-[150px] py-4">{row.buyer}</td>
+                      <td className="min-w-[190px] py-4 font-mono">{row.transactionNumber || '—'}</td>
                       <td className="min-w-[100px] py-4">
                         {formatDateTime(row.createdAt).dateTime}
                       </td>
                       <td className="min-w-[100px] py-4 text-right">
                         {formatPrice(row.totalAmount)}
+                      </td>
+                      <td className="min-w-[120px] py-4 capitalize">{row.status}</td>
+                      <td className="min-w-[190px] py-4 text-right">
+                        {row.paymentMethod === 'telebirr' && row.status === 'pending'
+                          ? <VerifyTelebirrButton orderId={row._id} />
+                          : '—'}
                       </td>
                     </tr>
                   ))}

@@ -32,6 +32,8 @@ type EventFormProps = {
 
 const EventForm = ({ userId, type, event, eventId }: EventFormProps) => {
   const [files, setFiles] = useState<File[]>([])
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null)
   const initialValues = event && type === 'Update' 
     ? { 
       ...event, 
@@ -49,55 +51,61 @@ const EventForm = ({ userId, type, event, eventId }: EventFormProps) => {
   })
  
   async function onSubmit(values: z.infer<typeof eventFormSchema>) {
-    let uploadedImageUrl = values.imageUrl;
+    setSubmitError(null)
+    setUploadNotice(null)
+
+    let uploadedImageUrl = values.imageUrl.startsWith('blob:')
+      ? '/assets/images/placeholder.png'
+      : values.imageUrl || '/assets/images/placeholder.png'
 
     if(files.length > 0) {
-      const uploadedImages = await startUpload(files)
-
-      if(!uploadedImages) {
-        return
+      try {
+        const uploadedImages = await startUpload(files)
+        uploadedImageUrl = uploadedImages?.[0]?.url || '/assets/images/placeholder.png'
+        if (!uploadedImages?.[0]?.url) {
+          setUploadNotice('The photo could not be uploaded, so a default event image will be used.')
+        }
+      } catch {
+        uploadedImageUrl = type === 'Update' && event?.imageUrl
+          ? event.imageUrl
+          : '/assets/images/placeholder.png'
+        setUploadNotice('Photo uploads are unavailable right now, so a default event image will be used.')
       }
-
-      uploadedImageUrl = uploadedImages[0].url
     }
 
-    if(type === 'Create') {
-      try {
+    try {
+      if(type === 'Create') {
         const newEvent = await createEvent({
           event: { ...values, imageUrl: uploadedImageUrl },
           userId,
           path: '/profile'
         })
 
-        if(newEvent) {
-          form.reset();
-          router.push(`/events/${newEvent._id}`)
+        if(!newEvent?._id) throw new Error('The event was not saved. Please try again.')
+
+        form.reset();
+        router.push(`/events/${newEvent._id}`)
+      }
+
+      if(type === 'Update') {
+        if(!eventId) {
+          router.back()
+          return;
         }
-      } catch (error) {
-        console.log(error);
-      }
-    }
 
-    if(type === 'Update') {
-      if(!eventId) {
-        router.back()
-        return;
-      }
-
-      try {
         const updatedEvent = await updateEvent({
           userId,
           event: { ...values, imageUrl: uploadedImageUrl, _id: eventId },
           path: `/events/${eventId}`
         })
 
-        if(updatedEvent) {
-          form.reset();
-          router.push(`/events/${updatedEvent._id}`)
-        }
-      } catch (error) {
-        console.log(error);
+        if(!updatedEvent?._id) throw new Error('The event was not updated. Please try again.')
+
+        form.reset();
+        router.push(`/events/${updatedEvent._id}`)
       }
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Could not save the event. Please try again.')
     }
   }
 
@@ -317,6 +325,9 @@ const EventForm = ({ userId, type, event, eventId }: EventFormProps) => {
             />
         </div>
 
+
+        {uploadNotice && <p role="status" className="text-sm text-amber-700">{uploadNotice}</p>}
+        {submitError && <p role="alert" className="text-sm text-red-600">{submitError}</p>}
 
         <Button 
           type="submit"

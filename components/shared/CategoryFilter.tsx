@@ -48,7 +48,10 @@ const CategoryFilter = () => {
   }
 
   return (
-    <Select onValueChange={(value: string) => onSelectCategory(value)}>
+    <Select
+      value={searchParams.get("category") || ""}
+      onValueChange={(value: string) => onSelectCategory(value)}
+    >
       <SelectTrigger className="select-field">
         <SelectValue placeholder="Category" />
       </SelectTrigger>

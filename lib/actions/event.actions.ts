@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { auth, clerkClient, currentUser } from '@clerk/nextjs'
 
 import { connectToDatabase } from '@/lib/database'
 import Event from '@/lib/database/models/event.model'
@@ -28,14 +29,53 @@ const populateEvent = (query: any) => {
 }
 
 // CREATE
-export async function createEvent({ userId, event, path }: CreateEventParams) {
+export async function createEvent({ event, path }: CreateEventParams) {
   try {
+    const { userId: clerkId } = auth()
+    if (!clerkId) throw new Error('Please sign in before creating an event.')
+
     await connectToDatabase()
 
-    const organizer = await User.findById(userId)
-    if (!organizer) throw new Error('Organizer not found')
+    const clerkUser = await currentUser()
+    if (!clerkUser) throw new Error('Could not load your account. Please sign in again.')
 
-    const newEvent = await Event.create({ ...event, category: event.categoryId, organizer: userId })
+    const email = clerkUser.emailAddresses[0]?.emailAddress
+    if (!email) throw new Error('Add an email address to your account before creating an event.')
+
+    const organizer = await User.findOneAndUpdate(
+      { clerkId },
+      {
+        $setOnInsert: {
+          clerkId,
+          email,
+          username: clerkUser.username || `vesper-${clerkId}`,
+          firstName: clerkUser.firstName || 'Vesper',
+          lastName: clerkUser.lastName || 'Member',
+          photo: clerkUser.imageUrl || '/assets/images/placeholder.png',
+        },
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    )
+    if (!organizer) throw new Error('Could not create your organizer profile.')
+
+    const category = await Category.findById(event.categoryId)
+    if (!category) throw new Error('Please select a valid event category.')
+
+    const newEvent = await Event.create({
+      ...event,
+      imageUrl: event.imageUrl || '/assets/images/placeholder.png',
+      category: category._id,
+      organizer: organizer._id,
+    })
+
+    try {
+      await clerkClient.users.updateUserMetadata(clerkId, {
+        publicMetadata: { userId: organizer._id.toString() },
+      })
+    } catch (metadataError) {
+      console.error('Could not sync the Vesper user ID to Clerk metadata:', metadataError)
+    }
+
     revalidatePath(path)
 
     return JSON.parse(JSON.stringify(newEvent))
